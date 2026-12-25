@@ -1,0 +1,20 @@
+{
+  "name": "水並べパズル",
+  "short_name": "水並べ",
+  "description": "完全オフラインで遊べる、目に優しいカラーソート水並べパズル",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F7F3EB",
+  "theme_color": "#F7F3EB",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
