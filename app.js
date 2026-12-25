@@ -31,6 +31,8 @@
   let state = {
     stage: 1,
     clearedCount: 0,
+    moveLimit: 20,
+    movesUsed: 0,
     initialTubes: [],
     tubes: [],
     history: []
@@ -45,6 +47,8 @@
   const stageNumberEl = document.getElementById('stage-number');
   const clearCountEl = document.getElementById('clear-count');
   const guideTextEl = document.getElementById('guide-text');
+  const movesPillEl = document.getElementById('moves-pill');
+  const movesLeftEl = document.getElementById('moves-left');
   const pourStreamEl = document.getElementById('pour-stream');
   const btnUndo = document.getElementById('btn-undo');
   const btnRestart = document.getElementById('btn-restart');
@@ -54,6 +58,10 @@
   const modalMessageEl = document.getElementById('modal-message');
   const modalClearCountEl = document.getElementById('modal-clear-count');
   const btnNextStage = document.getElementById('btn-next-stage');
+  const failModalEl = document.getElementById('fail-modal');
+  const btnFailUndo = document.getElementById('btn-fail-undo');
+  const btnFailRestart = document.getElementById('btn-fail-restart');
+  const btnFailNew = document.getElementById('btn-fail-new');
 
   // --- ユーティリティ ---
 
@@ -75,15 +83,20 @@
     return arr;
   }
 
+  // 程よく手応えのある難易度カーブ（ステージ1から4色、ステージ14で最大10色）
   function getColorCountForStage(stage) {
-    if (stage <= 1) return 3;
-    if (stage === 2) return 4;
-    if (stage <= 4) return 5;
-    if (stage <= 7) return 6;
-    if (stage <= 11) return 7;
-    if (stage <= 16) return 8;
-    if (stage <= 22) return 9;
+    if (stage <= 1) return 4;
+    if (stage === 2) return 5;
+    if (stage <= 4) return 6;
+    if (stage <= 6) return 7;
+    if (stage <= 9) return 8;
+    if (stage <= 13) return 9;
     return 10;
+  }
+
+  function calculateMoveLimit(solutionMoves, stage) {
+    const buffer = stage <= 3 ? 6 : stage <= 9 ? 5 : 4;
+    return Math.max(solutionMoves + buffer, 6);
   }
 
   function isTubeComplete(tube) {
@@ -133,33 +146,23 @@
     return tubes.every((tube) => tube.length === 0 || isTubeComplete(tube));
   }
 
-  // --- クリア保証パズル生成（完成状態からの逆算シャッフル＋ソルバー検証） ---
+  // --- クリア保証パズル生成（完成状態からの逆算シャッフル＋ソルバー検証＆手数算出） ---
 
   /**
    * 完成状態から逆算してシャッフルする。
-   * 逆手（from -> to に k 層移す）は、順方向に to -> from で戻せる条件
-   * （from が単色、または k < from の連続層数）を厳密に満たす手のみを使う。
-   * 最後に空き試験管2本を空に戻した状態で N 本満杯＋2本空の盤面を作る。
+   * 逆手（from -> to に 1層移す）は、順方向に to -> from で戻せる条件を厳密に満たす手のみ使用。
    */
   function generateByReverseShuffle(colorCount) {
-    // 使用する色をランダムに選ぶ（ステージごとに彩りが変わるように）
-    const colorPool = shuffleArray(COLORS.map((_, idx) => idx)).slice(0, colorCount);
-
-    // 各色4層をランダムなチャンク（1〜2層）に分割しながら、
-    // 逆算手順に沿って満杯の試験管へ積み上げる
+    const colorPool = Array.from({ length: colorCount }, (_, idx) => idx);
     const tubes = colorPool.map((c) => [c, c, c, c]);
     for (let i = 0; i < EMPTY_TUBES; i++) {
       tubes.push([]);
     }
 
-    const totalTubes = colorCount + EMPTY_TUBES;
     const emptyA = colorCount;
-    const emptyB = colorCount + 1;
+    const cycles = colorCount * 10;
 
-    // ステップ1: 単色の試験管から空き試験管へ仮置きしつつ、他試験管と入れ替える逆算サイクルを実行
-    const cycles = colorCount * 7;
     for (let step = 0; step < cycles; step++) {
-      // 1) 単色または先頭連続2層以上の試験管から、空き試験管 emptyA へ 1層だけ退避
       const donors = [];
       for (let i = 0; i < colorCount; i++) {
         const t = tubes[i];
@@ -175,7 +178,6 @@
       const c1 = tubes[d1].pop();
       tubes[emptyA].push(c1);
 
-      // 2) 別のドナー d2 から d1 へ 1層移す（d1 と色が違うものを優先）
       const secondDonors = donors.filter((idx) => {
         if (idx === d1) return false;
         const t = tubes[idx];
@@ -197,20 +199,11 @@
       const d2 = pool2[randomInt(pool2.length)];
 
       tubes[d1].push(tubes[d2].pop());
-
-      // 3) emptyA（単色1層）を d2 へ戻すことで emptyA を再び空にする
       tubes[d2].push(tubes[emptyA].pop());
-
-      // ついでに emptyB は常に空のまま保たれる
-      void emptyB;
-      void totalTubes;
     }
 
-    // 混ぜ具合が十分かチェック（1本も完成状態のまま残っていないか）
     const hasCompleted = tubes.slice(0, colorCount).some((t) => isTubeComplete(t));
     if (!hasCompleted) {
-      shuffleArray(tubes.slice(0, colorCount));
-      // 色入り試験管の並びだけシャッフルし、空き2本は末尾に配置
       const filled = shuffleArray(tubes.slice(0, colorCount));
       return [...filled, [], []];
     }
@@ -218,31 +211,29 @@
   }
 
   /**
-   * 順方向ルールでの高速ソルバー（クリア可能性の最終検証用）。
-   * ヒューリスティック優先DFS＋状態ハッシュ記憶で数ミリ秒以内に判定。
+   * 順方向ルールでの高速ソルバー。
+   * クリア可能な場合は解の手数（正の整数）を返し、探索上限を超えた場合は -1 を返す。
    */
-  function isSolvable(initialTubes, maxNodes = 6000) {
+  function solvePuzzle(initialTubes, maxNodes = 8000) {
     const start = cloneTubes(initialTubes);
     const visited = new Set();
     let nodes = 0;
 
     function canonicalKey(tubes) {
-      // 試験管の並び順に依存しない正規化キー
       return tubes
         .map((t) => t.join(','))
         .sort()
         .join('|');
     }
 
-    function dfs(tubes) {
-      if (isSolved(tubes)) return true;
-      if (++nodes > maxNodes) return false;
+    function dfs(tubes, depth) {
+      if (isSolved(tubes)) return depth;
+      if (++nodes > maxNodes) return -1;
 
       const key = canonicalKey(tubes);
-      if (visited.has(key)) return false;
+      if (visited.has(key)) return -1;
       visited.add(key);
 
-      // 有効な手を列挙して有望度でソート
       const moves = [];
       let usedEmptyTarget = false;
 
@@ -256,22 +247,20 @@
           const to = tubes[j];
           if (!canPour(from, to)) continue;
 
-          // 単色試験管を丸ごと空き試験管へ移すだけの無意味な手は枝刈り
           if (to.length === 0) {
             if (fromMono || usedEmptyTarget) continue;
             usedEmptyTarget = true;
           }
 
           const amount = getPourAmount(from, to);
-          // 同じ色の途中だけ残してしまう手は優先度を下げる
           const run = getTopRunLength(from);
           let score = 0;
           if (to.length > 0 && to.length + amount === CAPACITY && isTubeMonochrome(to)) {
-            score += 100; // 1色完成する手は最優先
+            score += 100;
           } else if (to.length > 0 && amount === run) {
-            score += 40; // 同色を全部まとめられる手
+            score += 40;
           } else if (to.length === 0 && from.length > run) {
-            score += 15; // 下の色を掘り出せる手
+            score += 15;
           } else {
             score += 5;
           }
@@ -287,23 +276,49 @@
         for (let k = 0; k < amount; k++) {
           next[j].push(next[i].pop());
         }
-        if (dfs(next)) return true;
+        const solvedDepth = dfs(next, depth + 1);
+        if (solvedDepth !== -1) return solvedDepth;
       }
 
-      return false;
+      return -1;
     }
 
-    return dfs(start);
+    return dfs(start, 0);
   }
 
   /**
-   * ランダム配置を生成してソルバーでクリア保証する補助ジェネレータ
-   * （逆算シャッフルで十分に混ざりきらなかった場合のフォールバック）
+   * しっかり混ざった高難度盤面かチェック（同色連続を減らし、色の種類を分散）
    */
-  function generateVerifiedRandom(colorCount) {
-    const colorPool = shuffleArray(COLORS.map((_, idx) => idx)).slice(0, colorCount);
+  function isMixedEnough(tubes, colorCount, strict = true) {
+    let distinctSum = 0;
+    let adjacentSamePairs = 0;
 
-    for (let attempt = 0; attempt < 40; attempt++) {
+    for (let i = 0; i < colorCount; i++) {
+      const tube = tubes[i];
+      if (isTubeComplete(tube)) return false;
+      distinctSum += new Set(tube).size;
+      for (let k = 1; k < tube.length; k++) {
+        if (tube[k] === tube[k - 1]) adjacentSamePairs++;
+      }
+    }
+
+    const avgDistinct = distinctSum / colorCount;
+    if (strict) {
+      const minDistinct = colorCount >= 6 ? 2.85 : 2.55;
+      const maxPairs = Math.ceil(colorCount * 0.75);
+      return avgDistinct >= minDistinct && adjacentSamePairs <= maxPairs;
+    }
+    return avgDistinct >= 2.3;
+  }
+
+  /**
+   * しっかり混ざったランダム配置からソルバーでクリア保証＆手数算出するジェネレータ
+   */
+  function generateVerifiedRandom(colorCount, minSolutionMoves) {
+    const colorPool = Array.from({ length: colorCount }, (_, idx) => idx);
+    let bestFallback = null;
+
+    for (let attempt = 0; attempt < 55; attempt++) {
       const cells = [];
       for (const c of colorPool) {
         for (let k = 0; k < CAPACITY; k++) {
@@ -324,17 +339,27 @@
       }
       if (!validMix) continue;
 
+      const strict = attempt < 35;
+      if (!isMixedEnough(tubes, colorCount, strict)) continue;
+
       for (let e = 0; e < EMPTY_TUBES; e++) {
         tubes.push([]);
       }
 
-      // 少なくとも1手以上動かせる配置で、ソルバーでクリア証明できたものを採用
-      if (isSolvable(tubes, 5000)) {
-        return tubes;
+      const solutionMoves = solvePuzzle(tubes, 6500);
+      if (solutionMoves !== -1) {
+        if (solutionMoves >= minSolutionMoves) {
+          return { tubes, solutionMoves };
+        }
+        if (!bestFallback || solutionMoves > bestFallback.solutionMoves) {
+          bestFallback = { tubes, solutionMoves };
+        }
       }
     }
 
-    // 万が一の最終フォールバック：確実な逆算1回スワップ盤面
+    if (bestFallback) return bestFallback;
+
+    // 最終フォールバック：確実な逆算スワップ盤面
     const fallback = colorPool.map((c) => [c, c, c, c]);
     for (let i = 0; i < colorCount; i++) {
       const nextIdx = (i + 1) % colorCount;
@@ -342,32 +367,35 @@
       fallback[i][3] = fallback[nextIdx][3];
       fallback[nextIdx][3] = tmp;
     }
-    return [...fallback, [], []];
+    const finalTubes = [...fallback, [], []];
+    const solutionMoves = Math.max(solvePuzzle(finalTubes, 4000), colorCount * 2);
+    return { tubes: finalTubes, solutionMoves };
   }
 
   function createStagePuzzle(stage) {
     const colorCount = getColorCountForStage(stage);
+    const minSolutionMoves = Math.round(colorCount * 2.5);
 
-    // まず完成状態からの逆算シャッフルでしっかり混ざった盤面を生成
-    for (let tries = 0; tries < 12; tries++) {
+    // 1) 完成状態からの逆算シャッフルで十分に混ざった高難度盤面を試す
+    for (let tries = 0; tries < 10; tries++) {
       const candidate = generateByReverseShuffle(colorCount);
-      if (candidate && isMixedEnough(candidate, colorCount) && isSolvable(candidate, 5000)) {
-        return candidate;
+      if (candidate && isMixedEnough(candidate, colorCount, true)) {
+        const solutionMoves = solvePuzzle(candidate, 6000);
+        if (solutionMoves >= minSolutionMoves) {
+          return {
+            tubes: candidate,
+            moveLimit: calculateMoveLimit(solutionMoves, stage)
+          };
+        }
       }
     }
 
-    // 色数が多くて逆算だけでは浅い場合は、ソルバーでクリア証明した盤面を生成
-    return generateVerifiedRandom(colorCount);
-  }
-
-  function isMixedEnough(tubes, colorCount) {
-    // どの色入り試験管も未完成で、平均2色以上混ざっていることを確認
-    let distinctSum = 0;
-    for (let i = 0; i < colorCount; i++) {
-      if (isTubeComplete(tubes[i])) return false;
-      distinctSum += new Set(tubes[i]).size;
-    }
-    return distinctSum / colorCount >= 2.2;
+    // 2) より深く混ざったソルバー検証済み盤面を生成
+    const generated = generateVerifiedRandom(colorCount, minSolutionMoves);
+    return {
+      tubes: generated.tubes,
+      moveLimit: calculateMoveLimit(generated.solutionMoves, stage)
+    };
   }
 
   // --- 保存・復元 (localStorage) ---
@@ -377,6 +405,8 @@
       const payload = {
         stage: state.stage,
         clearedCount: state.clearedCount,
+        moveLimit: state.moveLimit,
+        movesUsed: state.movesUsed,
         initialTubes: state.initialTubes,
         tubes: state.tubes,
         history: state.history
@@ -413,14 +443,31 @@
       ) {
         return false;
       }
+
+      const history = Array.isArray(parsed.history) ? parsed.history : [];
+      const hasMoveLimit = Number.isInteger(parsed.moveLimit) && parsed.moveLimit >= 1;
+      const movesUsed =
+        Number.isInteger(parsed.movesUsed) && parsed.movesUsed >= 0
+          ? parsed.movesUsed
+          : history.length;
+
+      let moveLimit = hasMoveLimit ? parsed.moveLimit : null;
+      if (moveLimit === null) {
+        const solved = solvePuzzle(parsed.initialTubes, 5000);
+        const estimated = solved > 0 ? solved : parsed.initialTubes.length * 3;
+        moveLimit = calculateMoveLimit(estimated, parsed.stage);
+      }
+
       state = {
         stage: parsed.stage,
         clearedCount: parsed.clearedCount,
+        moveLimit,
+        movesUsed,
         initialTubes: parsed.initialTubes,
         tubes: parsed.tubes,
-        history: Array.isArray(parsed.history) ? parsed.history : []
+        history
       };
-      // すでにクリア済みの状態で閉じられていた場合は新しいステージを開始
+
       if (isSolved(state.tubes)) {
         startStage(state.stage, false);
       }
@@ -433,15 +480,17 @@
   // --- ステージ制御 ---
 
   function startStage(stageNum, save = true) {
-    const puzzle = createStagePuzzle(stageNum);
+    const { tubes, moveLimit } = createStagePuzzle(stageNum);
     state.stage = stageNum;
-    state.initialTubes = cloneTubes(puzzle);
-    state.tubes = cloneTubes(puzzle);
+    state.moveLimit = moveLimit;
+    state.movesUsed = 0;
+    state.initialTubes = cloneTubes(tubes);
+    state.tubes = cloneTubes(tubes);
     state.history = [];
     selectedIndex = null;
     isAnimating = false;
     completedSet = new Set();
-    hideClearModal();
+    hideModals();
     if (save) saveState();
     renderBoard();
     updateUI();
@@ -451,8 +500,10 @@
     if (isAnimating) return;
     state.tubes = cloneTubes(state.initialTubes);
     state.history = [];
+    state.movesUsed = 0;
     selectedIndex = null;
     completedSet = new Set();
+    hideModals();
     saveState();
     renderBoard();
     updateUI();
@@ -461,7 +512,9 @@
   function undoMove() {
     if (isAnimating || state.history.length === 0) return;
     state.tubes = state.history.pop();
+    state.movesUsed = Math.max(0, state.movesUsed - 1);
     selectedIndex = null;
+    hideFailModal();
     syncCompletedSet();
     saveState();
     renderBoard();
@@ -594,13 +647,20 @@
     }
   }
 
+  function getMovesLeft() {
+    return Math.max(0, state.moveLimit - state.movesUsed);
+  }
+
   function updateUI() {
+    const movesLeft = getMovesLeft();
     stageNumberEl.textContent = String(state.stage);
     clearCountEl.textContent = String(state.clearedCount);
+    movesLeftEl.textContent = String(movesLeft);
+    movesPillEl.classList.toggle('is-low', movesLeft <= 5);
     btnUndo.disabled = state.history.length === 0;
 
     if (selectedIndex !== null) {
-      guideTextEl.textContent = '移したい試験管をタップしてください';
+      guideTextEl.textContent = '移したい試験管をタップ';
       guideTextEl.classList.add('is-active');
     } else {
       guideTextEl.textContent = '試験管をタップして水を移します';
@@ -632,7 +692,6 @@
     const tubeEl = boardEl.querySelector(`.tube[data-index="${index}"]`);
     if (!tubeEl) return;
     tubeEl.classList.remove('is-invalid');
-    // リフローで再トリガー
     void tubeEl.offsetWidth;
     tubeEl.classList.add('is-invalid');
     setTimeout(() => tubeEl.classList.remove('is-invalid'), 340);
@@ -640,10 +699,13 @@
 
   function handleTubeTap(index) {
     if (isAnimating) return;
+    if (getMovesLeft() <= 0 && !isSolved(state.tubes)) {
+      showFailModal();
+      return;
+    }
 
     const tappedTube = state.tubes[index];
 
-    // まだ何も選択していないとき
     if (selectedIndex === null) {
       if (tappedTube.length === 0) {
         triggerInvalidFeedback(index);
@@ -655,7 +717,6 @@
       return;
     }
 
-    // 同じ試験管をタップしたら選択解除
     if (selectedIndex === index) {
       selectedIndex = null;
       updateSelectionVisual();
@@ -719,7 +780,6 @@
       fromEl.style.setProperty('--pour-rot', rot);
       fromEl.classList.add('is-pouring');
 
-      // 水流の表示位置を注ぎ先の上部へ合わせる
       const streamLeft = toRect.left + toRect.width / 2 - 4;
       const streamTop = toRect.top - 16;
       const filledRatio = (toTube.length + amount * 0.5) / CAPACITY;
@@ -741,6 +801,7 @@
       for (let k = 0; k < amount; k++) {
         state.tubes[toIdx].push(state.tubes[fromIdx].pop());
       }
+      state.movesUsed += 1;
       selectedIndex = null;
       const newlyCompleted = isTubeComplete(state.tubes[toIdx]) && !completedSet.has(toIdx);
       syncCompletedSet();
@@ -757,9 +818,11 @@
       isAnimating = false;
       pourStreamEl.classList.remove('is-active');
 
-      // クリア判定
+      // クリア判定（ちょうど最後の1手で揃った場合もクリア扱い）
       if (isSolved(state.tubes)) {
         handleStageClear();
+      } else if (getMovesLeft() <= 0) {
+        setTimeout(() => showFailModal(), 260);
       }
     }, 340);
   }
@@ -780,8 +843,19 @@
     }, 360);
   }
 
-  function hideClearModal() {
+  function showFailModal() {
+    btnFailUndo.disabled = state.history.length === 0;
+    failModalEl.hidden = false;
+    btnFailUndo.focus();
+  }
+
+  function hideFailModal() {
+    failModalEl.hidden = true;
+  }
+
+  function hideModals() {
     clearModalEl.hidden = true;
+    failModalEl.hidden = true;
   }
 
   // --- イベント登録 ---
@@ -794,6 +868,13 @@
   });
   btnNextStage.addEventListener('click', () => {
     startStage(state.stage + 1);
+  });
+
+  btnFailUndo.addEventListener('click', undoMove);
+  btnFailRestart.addEventListener('click', restartStage);
+  btnFailNew.addEventListener('click', () => {
+    if (isAnimating) return;
+    startStage(state.stage);
   });
 
   // --- PWA Service Worker 登録 ---
@@ -812,6 +893,9 @@
     syncCompletedSet();
     renderBoard();
     updateUI();
+    if (getMovesLeft() <= 0 && !isSolved(state.tubes)) {
+      showFailModal();
+    }
   } else {
     startStage(1);
   }

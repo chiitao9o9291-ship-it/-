@@ -34,7 +34,14 @@
     </header>
 
     <main class="stage-area">
-      <p id="guide-text" class="guide-text" aria-live="polite">試験管をタップして水を移します</p>
+      <div class="status-bar">
+        <p id="guide-text" class="guide-text" aria-live="polite">試験管をタップして水を移します</p>
+        <div id="moves-pill" class="moves-pill" aria-live="polite">
+          <span class="moves-label">残り</span>
+          <span id="moves-left" class="moves-value">20</span>
+          <span class="moves-unit">手</span>
+        </div>
+      </div>
       <div id="board" class="board" role="region" aria-label="試験管の盤面"></div>
       <div id="pour-stream" class="pour-stream" aria-hidden="true"></div>
     </main>
@@ -82,6 +89,26 @@
       <p id="modal-message" class="modal-message">きれいに揃いましたね</p>
       <p class="modal-sub">これまでのクリア数：<strong id="modal-clear-count">1</strong></p>
       <button id="btn-next-stage" type="button" class="btn-primary">次のステージへ</button>
+    </div>
+  </div>
+
+  <!-- 手数オーバーモーダル -->
+  <div id="fail-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="fail-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-emblem" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="56" height="56">
+          <circle cx="32" cy="32" r="28" fill="#FCEEE8" stroke="#E4B8A8" stroke-width="2.5"/>
+          <path d="M32 20v15" fill="none" stroke="#C85337" stroke-width="4.5" stroke-linecap="round"/>
+          <circle cx="32" cy="43" r="2.8" fill="#C85337"/>
+        </svg>
+      </div>
+      <h2 id="fail-modal-title" class="modal-title">手数がなくなりました</h2>
+      <p class="modal-message">あと少しでしたね！<br>1手戻すか、やり直して再挑戦できます。</p>
+      <div class="modal-actions">
+        <button id="btn-fail-undo" type="button" class="btn-primary">1手戻す</button>
+        <button id="btn-fail-restart" type="button" class="btn-secondary">最初からやり直す</button>
+        <button id="btn-fail-new" type="button" class="btn-secondary">新しい問題にする</button>
+      </div>
     </div>
   </div>
 
