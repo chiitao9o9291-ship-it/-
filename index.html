@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>貴方の確率｜8つの質問でわかるあなたの珍しさ診断</title>
+  <meta name="description" content="8つの日常の質問にタップで答えるだけ。あなたの選択の珍しさを確率と「約何人に1人」で診断できる、スマホ向けブラウザ診断ゲームです。">
+  <meta name="theme-color" content="#FAF8F4">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 88 88'%3E%3Crect x='6' y='6' width='76' height='76' rx='24' fill='%23FFFFFF' stroke='%23E8E3D9' stroke-width='4'/%3E%3Ccircle cx='30' cy='30' r='9.5' fill='%23FF6B4A'/%3E%3Ccircle cx='58' cy='58' r='9.5' fill='%232EC4B6'/%3E%3Cpath d='M59 27L29 61' stroke='%231F2430' stroke-width='7.5' stroke-linecap='round'/%3E%3Ccircle cx='63' cy='24' r='4' fill='%23FFC845'/%3E%3C/svg%3E">
+
+  <!-- Google Fonts：日本語の丸ゴシックと数字の見やすいサンセリフ -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app-shell">
+    <!-- ① タイトル画面 -->
+    <section id="screen-title" class="screen screen-title is-active" aria-label="タイトル画面">
+      <div class="title-content">
+        <!-- パーセントをモチーフにしたシンプルなポップアイコン -->
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 88 88" width="88" height="88" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="6" y="6" width="76" height="76" rx="24" fill="#FFFFFF" stroke="#E8E3D9" stroke-width="3"/>
+            <circle cx="30" cy="30" r="9.5" fill="#FF6B4A"/>
+            <circle cx="58" cy="58" r="9.5" fill="#2EC4B6"/>
+            <path d="M59 27L29 61" stroke="#1F2430" stroke-width="7.5" stroke-linecap="round"/>
+            <circle cx="63" cy="24" r="4" fill="#FFC845"/>
+          </svg>
+        </div>
+
+        <h1 class="app-title">貴方の確率</h1>
+        <p class="title-copy">8つの日常の質問に答えるだけで、<br>あなたの珍しさがわかります。</p>
+        <p class="title-meta">全8問・タップするだけ</p>
+      </div>
+
+      <footer class="title-footer">
+        <button id="btn-start" type="button" class="btn btn-primary">
+          診断をはじめる
+        </button>
+        <p id="title-provisional-note" class="provisional-note"></p>
+      </footer>
+    </section>
+
+    <!-- ② 質問画面 -->
+    <section id="screen-quiz" class="screen screen-quiz" aria-label="質問画面" hidden>
+      <header class="quiz-header">
+        <div class="quiz-nav">
+          <button id="btn-back" type="button" class="btn-back" aria-label="前の質問にもどる">
+            ← もどる
+          </button>
+          <span id="quiz-progress-text" class="quiz-progress-text">Q1 / 8</span>
+        </div>
+        <div class="progress-track" aria-hidden="true">
+          <div id="quiz-progress-bar" class="progress-fill"></div>
+        </div>
+      </header>
+
+      <div class="quiz-body">
+        <p id="quiz-category" class="quiz-category"></p>
+        <h2 id="quiz-question" class="quiz-question"></h2>
+      </div>
+
+      <div id="quiz-options" class="quiz-options" role="group" aria-labelledby="quiz-question">
+        <!-- JavaScript で選択肢ボタンを生成 -->
+      </div>
+    </section>
+
+    <!-- ③ 結果画面 -->
+    <section id="screen-result" class="screen screen-result" aria-label="診断結果画面" hidden>
+      <header class="result-top">
+        <span class="result-eyebrow">診断結果</span>
+      </header>
+
+      <!-- メイン結果カード -->
+      <article class="result-main-card">
+        <span id="result-rank" class="rank-badge"></span>
+        <p class="result-lead">あなたは全体の</p>
+        <p id="result-percent" class="result-percent">0.00%</p>
+        <p id="result-one-in" class="result-one-in">約1人に1人</p>
+        <p id="result-provisional-note" class="provisional-note result-provisional-note"></p>
+      </article>
+
+      <!-- 最もレアだった項目ハイライトカード -->
+      <article id="result-rarest-card" class="rarest-card">
+        <span class="rarest-badge">いちばんレアだった項目</span>
+        <ul id="result-rarest-list" class="rarest-list">
+          <!-- JavaScript で最レア項目を描画 -->
+        </ul>
+      </article>
+
+      <!-- シェア＆リトライボタン -->
+      <div class="result-actions">
+        <button id="btn-copy" type="button" class="btn btn-primary">
+          結果テキストをコピー
+        </button>
+        <a
+          id="btn-share-x"
+          class="btn btn-x"
+          href="https://twitter.com/intent/tweet"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Xでシェアする
+        </a>
+        <button id="btn-retry" type="button" class="btn btn-secondary">
+          もう一度診断する
+        </button>
+      </div>
+
+      <!-- 全8問の回答内訳 -->
+      <section id="result-breakdown" class="breakdown-section" aria-labelledby="breakdown-heading">
+        <h2 id="breakdown-heading" class="section-heading">全8問の回答内訳</h2>
+        <p class="breakdown-note">8つの項目の割合を独立事象として掛け合わせて計算しています。</p>
+        <ul id="result-breakdown-list" class="breakdown-list">
+          <!-- JavaScript で全8問の内訳を描画 -->
+        </ul>
+
+        <details id="result-sources" class="sources-details">
+          <summary class="sources-summary">統計データ・出典メモを見る</summary>
+          <ul id="result-sources-list" class="sources-list">
+            <!-- JavaScript で出典メモを描画 -->
+          </ul>
+        </details>
+      </section>
+    </section>
+  </main>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- 静的ファイル直開き（file://）にも対応するため通常スクリプトで順に読み込む -->
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
