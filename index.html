@@ -119,38 +119,6 @@
     </div>
   </div>
 
-  <!-- ジャンプスケア演出（完全オフライン・無音・SVG） -->
-  <div id="jumpscare-overlay" class="jumpscare-overlay" aria-hidden="true" hidden>
-    <svg class="jumpscare-face" viewBox="0 0 360 360" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <radialGradient id="scare-glow" cx="50%" cy="48%" r="52%">
-          <stop offset="0%" stop-color="#2B1618"/>
-          <stop offset="65%" stop-color="#110C0E"/>
-          <stop offset="100%" stop-color="#050406"/>
-        </radialGradient>
-      </defs>
-      <rect width="360" height="360" fill="url(#scare-glow)"/>
-      <!-- 蒼白の顔シルエット -->
-      <path d="M180 34 C104 34 64 102 68 186 C72 268 118 330 180 330 C242 330 288 268 292 186 C296 102 256 34 180 34 Z" fill="#EAE6DF"/>
-      <!-- 深い影 -->
-      <ellipse cx="126" cy="154" rx="34" ry="42" fill="#0B090C"/>
-      <ellipse cx="234" cy="154" rx="34" ry="42" fill="#0B090C"/>
-      <!-- 見開いた瞳 -->
-      <circle cx="126" cy="152" r="14" fill="#FFFDF8"/>
-      <circle cx="234" cy="152" r="14" fill="#FFFDF8"/>
-      <circle cx="126" cy="152" r="4.5" fill="#B81D24"/>
-      <circle cx="234" cy="152" r="4.5" fill="#B81D24"/>
-      <circle cx="123" cy="148" r="2" fill="#FFFFFF"/>
-      <circle cx="231" cy="148" r="2" fill="#FFFFFF"/>
-      <!-- 大きく裂けた口 -->
-      <path d="M96 226 Q180 326 264 226 Q180 258 96 226 Z" fill="#0B090C"/>
-      <path d="M114 236 L124 252 L134 239 L146 258 L158 242 L170 260 L180 244 L190 260 L202 242 L214 258 L226 239 L236 252 L246 236" fill="none" stroke="#EAE6DF" stroke-width="5" stroke-linejoin="round"/>
-      <!-- 目の下のすじ -->
-      <path d="M112 194 Q122 212 118 228" fill="none" stroke="#3A2F32" stroke-width="4" stroke-linecap="round"/>
-      <path d="M248 194 Q238 212 242 228" fill="none" stroke="#3A2F32" stroke-width="4" stroke-linecap="round"/>
-    </svg>
-  </div>
-
   <script src="./app.js" defer></script>
 </body>
 </html>
