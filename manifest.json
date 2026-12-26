@@ -1,13 +1,13 @@
 {
-  "name": "水並べパズル",
-  "short_name": "水並べ",
-  "description": "完全オフラインで遊べる、目に優しいカラーソート水並べパズル",
+  "name": "スライド脱出パズル",
+  "short_name": "スライド脱出",
+  "description": "完全オフラインで遊べる、6×6の木製スライド脱出パズル",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F7F3EB",
-  "theme_color": "#F7F3EB",
+  "background_color": "#F5EFE4",
+  "theme_color": "#F5EFE4",
   "lang": "ja",
   "icons": [
     {
