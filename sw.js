@@ -1,4 +1,4 @@
-const CACHE_NAME = 'water-sort-offline-v3';
+const CACHE_NAME = 'water-sort-offline-v4';
 const ASSETS = [
   './',
   './index.html',

@@ -43,6 +43,8 @@
   let completedSet = new Set();
   let activeHint = null;
   let hintMessage = null;
+  let hasScaredThisStage = false;
+  let scareTimer = null;
 
   // DOM要素
   const boardEl = document.getElementById('board');
@@ -65,6 +67,7 @@
   const btnFailUndo = document.getElementById('btn-fail-undo');
   const btnFailRestart = document.getElementById('btn-fail-restart');
   const btnFailNew = document.getElementById('btn-fail-new');
+  const jumpscareOverlayEl = document.getElementById('jumpscare-overlay');
 
   // --- ユーティリティ ---
 
@@ -532,6 +535,7 @@
     selectedIndex = null;
     isAnimating = false;
     completedSet = new Set();
+    hasScaredThisStage = false;
     clearHint();
     hideModals();
     if (save) saveState();
@@ -546,6 +550,7 @@
     state.movesUsed = 0;
     selectedIndex = null;
     completedSet = new Set();
+    hasScaredThisStage = false;
     clearHint();
     hideModals();
     saveState();
@@ -887,9 +892,41 @@
       if (isSolved(state.tubes)) {
         handleStageClear();
       } else if (getMovesLeft() <= 0) {
-        setTimeout(() => showFailModal(), 260);
+        triggerJumpscare(() => showFailModal());
+      } else if (!hasScaredThisStage && state.movesUsed >= 5 && Math.random() < 0.15) {
+        hasScaredThisStage = true;
+        triggerJumpscare();
       }
     }, 340);
+  }
+
+  let scareDoneCallback = null;
+
+  function dismissJumpscare() {
+    if (!jumpscareOverlayEl || jumpscareOverlayEl.hidden) return;
+    if (scareTimer) {
+      clearTimeout(scareTimer);
+      scareTimer = null;
+    }
+    jumpscareOverlayEl.hidden = true;
+    jumpscareOverlayEl.classList.remove('is-active');
+    const cb = scareDoneCallback;
+    scareDoneCallback = null;
+    if (cb) cb();
+  }
+
+  function triggerJumpscare(onDone) {
+    if (!jumpscareOverlayEl) {
+      if (onDone) onDone();
+      return;
+    }
+    if (scareTimer) clearTimeout(scareTimer);
+    scareDoneCallback = onDone || null;
+    jumpscareOverlayEl.hidden = false;
+    jumpscareOverlayEl.classList.remove('is-active');
+    void jumpscareOverlayEl.offsetWidth;
+    jumpscareOverlayEl.classList.add('is-active');
+    scareTimer = setTimeout(dismissJumpscare, 950);
   }
 
   function handleStageClear() {
@@ -928,6 +965,9 @@
   btnUndo.addEventListener('click', undoMove);
   btnHint.addEventListener('click', showHint);
   btnRestart.addEventListener('click', restartStage);
+  if (jumpscareOverlayEl) {
+    jumpscareOverlayEl.addEventListener('click', dismissJumpscare);
+  }
   btnNew.addEventListener('click', () => {
     if (isAnimating) return;
     startStage(state.stage);

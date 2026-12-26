@@ -816,6 +816,64 @@ body {
   background: var(--surface-pressed);
 }
 
+/* ジャンプスケア演出（無音・点滅なし） */
+.jumpscare-overlay {
+  position: fixed;
+  inset: 0;
+  background: #060507;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 300;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.jumpscare-overlay[hidden] {
+  display: none;
+}
+
+.jumpscare-overlay.is-active {
+  animation: scare-fade 0.95s ease-out forwards;
+}
+
+.jumpscare-face {
+  width: min(100vw, 520px);
+  height: min(100vh, 520px);
+  transform-origin: center;
+  animation: scare-lunge 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes scare-lunge {
+  0% {
+    transform: scale(0.35) rotate(-4deg);
+  }
+  14% {
+    transform: scale(1.18) translate(-6px, 4px) rotate(3deg);
+  }
+  26% {
+    transform: scale(1.12) translate(7px, -5px) rotate(-3deg);
+  }
+  38% {
+    transform: scale(1.22) translate(-5px, -3px) rotate(2deg);
+  }
+  52% {
+    transform: scale(1.16) translate(5px, 4px) rotate(-2deg);
+  }
+  70% {
+    transform: scale(1.2) translate(0, 0) rotate(0deg);
+  }
+  100% {
+    transform: scale(1.28);
+  }
+}
+
+@keyframes scare-fade {
+  0% { opacity: 1; }
+  78% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tube,
   .water-layer,
