@@ -579,11 +579,65 @@ body {
   }
 }
 
+/* ヒント表示（移動元・移動先の強調） */
+.hint-tag {
+  position: absolute;
+  top: -24px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 8;
+  box-shadow: 0 2px 6px rgba(58, 50, 43, 0.14);
+  animation: hint-bob 1.1s ease-in-out infinite;
+}
+
+.hint-tag-from {
+  background: #C9932B;
+  color: #FFFFFF;
+}
+
+.hint-tag-to {
+  background: var(--accent);
+  color: #FFFFFF;
+}
+
+@keyframes hint-bob {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-4px); }
+}
+
+.tube.is-hint-from .tube-glass,
+.tube.is-hint-from .tube-rim {
+  border-color: #C9932B;
+}
+
+.tube.is-hint-from .tube-glass {
+  box-shadow:
+    0 8px 18px rgba(201, 147, 43, 0.28),
+    0 0 0 3px rgba(201, 147, 43, 0.28);
+}
+
+.tube.is-hint-to .tube-glass,
+.tube.is-hint-to .tube-rim {
+  border-color: var(--accent);
+}
+
+.tube.is-hint-to .tube-glass {
+  box-shadow:
+    0 8px 18px rgba(78, 122, 91, 0.26),
+    0 0 0 3px rgba(78, 122, 91, 0.26);
+}
+
 /* 下部操作ボタン */
 .controls {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
   padding-top: 8px;
   flex-shrink: 0;
 }
@@ -594,9 +648,9 @@ body {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-height: 62px;
-  padding: 10px 6px;
-  border-radius: 16px;
+  min-height: 60px;
+  padding: 9px 4px;
+  border-radius: 15px;
   border: 1.5px solid var(--border-soft);
   background: var(--surface);
   color: var(--text-main);
@@ -618,16 +672,20 @@ body {
   box-shadow: 0 1px 0 #E5DCCD;
 }
 
+.control-btn-hint .btn-icon {
+  color: #B9811F;
+}
+
 .btn-icon {
-  width: 22px;
-  height: 22px;
+  width: 21px;
+  height: 21px;
   color: var(--accent-dark);
 }
 
 .btn-label {
-  font-size: 0.9rem;
+  font-size: clamp(0.74rem, 3.2vw, 0.86rem);
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   white-space: nowrap;
 }
 

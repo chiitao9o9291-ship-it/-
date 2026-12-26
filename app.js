@@ -41,6 +41,8 @@
   let selectedIndex = null;
   let isAnimating = false;
   let completedSet = new Set();
+  let activeHint = null;
+  let hintMessage = null;
 
   // DOM要素
   const boardEl = document.getElementById('board');
@@ -51,6 +53,7 @@
   const movesLeftEl = document.getElementById('moves-left');
   const pourStreamEl = document.getElementById('pour-stream');
   const btnUndo = document.getElementById('btn-undo');
+  const btnHint = document.getElementById('btn-hint');
   const btnRestart = document.getElementById('btn-restart');
   const btnNew = document.getElementById('btn-new');
   const clearModalEl = document.getElementById('clear-modal');
@@ -212,9 +215,9 @@
 
   /**
    * 順方向ルールでの高速ソルバー。
-   * クリア可能な場合は解の手数（正の整数）を返し、探索上限を超えた場合は -1 を返す。
+   * クリア可能な場合は { moves, firstMove } を返し、探索上限を超えた場合は null を返す。
    */
-  function solvePuzzle(initialTubes, maxNodes = 8000) {
+  function solveWithFirstMove(initialTubes, maxNodes = 8000) {
     const start = cloneTubes(initialTubes);
     const visited = new Set();
     let nodes = 0;
@@ -227,11 +230,11 @@
     }
 
     function dfs(tubes, depth) {
-      if (isSolved(tubes)) return depth;
-      if (++nodes > maxNodes) return -1;
+      if (isSolved(tubes)) return { moves: depth, firstMove: null };
+      if (++nodes > maxNodes) return null;
 
       const key = canonicalKey(tubes);
-      if (visited.has(key)) return -1;
+      if (visited.has(key)) return null;
       visited.add(key);
 
       const moves = [];
@@ -276,14 +279,24 @@
         for (let k = 0; k < amount; k++) {
           next[j].push(next[i].pop());
         }
-        const solvedDepth = dfs(next, depth + 1);
-        if (solvedDepth !== -1) return solvedDepth;
+        const res = dfs(next, depth + 1);
+        if (res) {
+          return {
+            moves: res.moves,
+            firstMove: depth === 0 ? { from: i, to: j } : res.firstMove
+          };
+        }
       }
 
-      return -1;
+      return null;
     }
 
     return dfs(start, 0);
+  }
+
+  function solvePuzzle(initialTubes, maxNodes = 8000) {
+    const res = solveWithFirstMove(initialTubes, maxNodes);
+    return res ? res.moves : -1;
   }
 
   /**
@@ -479,6 +492,35 @@
 
   // --- ステージ制御 ---
 
+  function clearHint() {
+    activeHint = null;
+    hintMessage = null;
+  }
+
+  function showHint() {
+    if (isAnimating || isSolved(state.tubes)) return;
+    if (getMovesLeft() <= 0) {
+      showFailModal();
+      return;
+    }
+
+    selectedIndex = null;
+    const result = solveWithFirstMove(state.tubes, 14000);
+    if (result && result.firstMove) {
+      activeHint = result.firstMove;
+      hintMessage = 'ヒント：「ここ」→「ここへ」移してみましょう';
+    } else {
+      activeHint = null;
+      hintMessage =
+        state.history.length > 0
+          ? 'ここは難しそうです。「1手戻す」を試してみてください'
+          : '「やり直す」か「新しい問題」を試してみてください';
+    }
+
+    renderBoard();
+    updateUI();
+  }
+
   function startStage(stageNum, save = true) {
     const { tubes, moveLimit } = createStagePuzzle(stageNum);
     state.stage = stageNum;
@@ -490,6 +532,7 @@
     selectedIndex = null;
     isAnimating = false;
     completedSet = new Set();
+    clearHint();
     hideModals();
     if (save) saveState();
     renderBoard();
@@ -503,6 +546,7 @@
     state.movesUsed = 0;
     selectedIndex = null;
     completedSet = new Set();
+    clearHint();
     hideModals();
     saveState();
     renderBoard();
@@ -514,6 +558,7 @@
     state.tubes = state.history.pop();
     state.movesUsed = Math.max(0, state.movesUsed - 1);
     selectedIndex = null;
+    clearHint();
     hideFailModal();
     syncCompletedSet();
     saveState();
@@ -584,12 +629,28 @@
         badgeEl.appendChild(createCheckSvg());
         slotEl.appendChild(badgeEl);
 
+        if (activeHint && idx === activeHint.from) {
+          const tagEl = document.createElement('span');
+          tagEl.className = 'hint-tag hint-tag-from';
+          tagEl.textContent = 'ここ';
+          tagEl.setAttribute('aria-hidden', 'true');
+          slotEl.appendChild(tagEl);
+        } else if (activeHint && idx === activeHint.to) {
+          const tagEl = document.createElement('span');
+          tagEl.className = 'hint-tag hint-tag-to';
+          tagEl.textContent = 'ここへ';
+          tagEl.setAttribute('aria-hidden', 'true');
+          slotEl.appendChild(tagEl);
+        }
+
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'tube';
         btn.dataset.index = String(idx);
         if (idx === selectedIndex) btn.classList.add('is-selected');
         if (complete) btn.classList.add('is-complete');
+        if (activeHint && idx === activeHint.from) btn.classList.add('is-hint-from');
+        if (activeHint && idx === activeHint.to) btn.classList.add('is-hint-to');
 
         const colorNames = tube.map((c) => COLORS[c].name).join('、');
         btn.setAttribute(
@@ -659,7 +720,10 @@
     movesPillEl.classList.toggle('is-low', movesLeft <= 5);
     btnUndo.disabled = state.history.length === 0;
 
-    if (selectedIndex !== null) {
+    if (hintMessage) {
+      guideTextEl.textContent = hintMessage;
+      guideTextEl.classList.add('is-active');
+    } else if (selectedIndex !== null) {
       guideTextEl.textContent = '移したい試験管をタップ';
       guideTextEl.classList.add('is-active');
     } else {
@@ -803,6 +867,7 @@
       }
       state.movesUsed += 1;
       selectedIndex = null;
+      clearHint();
       const newlyCompleted = isTubeComplete(state.tubes[toIdx]) && !completedSet.has(toIdx);
       syncCompletedSet();
       saveState();
@@ -861,6 +926,7 @@
   // --- イベント登録 ---
 
   btnUndo.addEventListener('click', undoMove);
+  btnHint.addEventListener('click', showHint);
   btnRestart.addEventListener('click', restartStage);
   btnNew.addEventListener('click', () => {
     if (isAnimating) return;
